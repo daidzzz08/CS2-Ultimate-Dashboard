@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS2 Investment Pro Dashboard</title>
+    
+    <!-- 1. Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Tải React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 3. Tải Babel (để trình duyệt hiểu được code React JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 4. Tải Firebase (Phiên bản Compat để dùng trực tiếp trên HTML) -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+
+    <style>
+        /* Tùy chỉnh thanh cuộn cho đẹp */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- CẤU HÌNH FIREBASE & UTILS ---
+        const { useState, useEffect } = React;
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAhWX0jvucGCwfA0WHSGlg0eI014ryFwDQ",
+            authDomain: "my-chat-app-2190a.firebaseapp.com",
+            databaseURL: "https://my-chat-app-2190a-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "my-chat-app-2190a",
+            storageBucket: "my-chat-app-2190a.firebasestorage.app",
+            messagingSenderId: "1011340435604",
+            appId: "1:1011340435604:web:1e7015d0e4547ff0301481",
+            measurementId: "G-H46GPHC9HB"
+        };
+
+        // Khởi tạo Firebase
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // --- ICONS (SVG Trực tiếp để không cần cài thư viện) ---
+        const Icon = ({ path, color = "currentColor", size = 20, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} dangerouslySetInnerHTML={{ __html: path }} />
+        );
+
+        const Icons = {
+            TrendingUp: (p) => <Icon {...p} path='<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>' />,
+            Package: (p) => <Icon {...p} path='<path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>' />,
+            Target: (p) => <Icon {...p} path='<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>' />,
+            History: (p) => <Icon {...p} path='<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>' />,
+            Plus: (p) => <Icon {...p} path='<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>' />,
+            Wallet: (p) => <Icon {...p} path='<path d="M20 7h-7"/><path d="M14 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v3"/><path d="M11 5h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>' />,
+            PieChart: (p) => <Icon {...p} path='<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>' />,
+            Calculator: (p) => <Icon {...p} path='<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="14"/><line x1="16" y1="18" x2="16" y2="18"/><line x1="12" y1="14" x2="12" y2="14"/><line x1="12" y1="18" x2="12" y2="18"/><line x1="8" y1="14" x2="8" y2="14"/><line x1="8" y1="18" x2="8" y2="18"/>' />,
+            Trash2: (p) => <Icon {...p} path='<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>' />,
+            Cloud: (p) => <Icon {...p} path='<path d="M17.5 19c0-1.7-1.3-3-3-3h-1.1c-.2-3.2-2.7-5.8-5.9-5.8-3.3 0-6 2.7-6 6-.6 0-1.2.1-1.7.4C-.3 17.5.3 19 1.5 19h16z"/>' />,
+            CheckCircle2: (p) => <Icon {...p} path='<path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/>' />,
+            AlertCircle: (p) => <Icon {...p} path='<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>' />
+        };
+
+        // --- COMPONENTS ---
+        const Card = ({ children, className = "" }) => (
+            <div className={`bg-slate-800 border border-slate-700 rounded-xl p-5 shadow-lg backdrop-blur-sm ${className}`}>
+                {children}
+            </div>
+        );
+
+        const Badge = ({ children, color = "blue" }) => {
+            const colors = {
+                blue: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+                purple: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+                green: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+                red: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+                yellow: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+            };
+            return <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${colors[color] || colors.blue}`}>{children}</span>;
+        };
+
+        // --- DEFAULT DATA ---
+        const DEFAULT_RECIPES = [
+            {
+                name: "The Safehouse Grinder (#1)",
+                difficulty: "Dễ",
+                rating: 3,
+                cost: 1.00,
+                inputs: ["10x MP9 Orange Peel (Safehouse)", "Float < 0.10"],
+                outcomes: [
+                    { name: "M4A1-S Nitro (FN)", profit: 1.00, type: 'win' },
+                    { name: "SSG 08 Acid Fade (FN)", profit: 0.60, type: 'win' },
+                    { name: "Five-SeveN Silver Quartz", profit: 0.40, type: 'win' },
+                    { name: "FAMAS Teardown", profit: 0.10, type: 'win' }
+                ],
+                isDefault: true
+            },
+            {
+                name: "The Budget Double-Down (#3)",
+                difficulty: "Siêu Rẻ",
+                rating: 3,
+                cost: 0.80,
+                inputs: ["10x Dual Berettas Stained (Italy)", "Float < 0.10"],
+                outcomes: [
+                    { name: "Glock Candy Apple", profit: 0.50, type: 'win' },
+                    { name: "MP7 Anodized Navy", profit: 0.40, type: 'win' },
+                    { name: "Khác", profit: 0.20, type: 'win' }
+                ],
+                isDefault: true
+            }
+        ];
+
+        const TARGET_CASES = [
+            { id: 'recoil', name: 'Recoil Case', targetPrice: 0.20, potential: '3x-6x', prediction: 'Q1 2025 Remove', priority: 'High' },
+            { id: 'dreams', name: 'Dreams & Nightmares', targetPrice: 1.50, potential: '2x-3x', prediction: 'Q2 2025 Remove', priority: 'Medium' },
+        ];
+
+        // --- MAIN APP COMPONENT ---
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [activeTab, setActiveTab] = useState('overview');
+            const [loading, setLoading] = useState(true);
+
+            // Data States
+            const [recipes, setRecipes] = useState([]);
+            const [history, setHistory] = useState([]);
+            const [holdings, setHoldings] = useState([]);
+            const [cash, setCash] = useState(20.00);
+
+            // Tools States
+            const [floats, setFloats] = useState(Array(10).fill(''));
+            const [avgFloat, setAvgFloat] = useState(null);
+            const [isAdding, setIsAdding] = useState(false);
+            const [newRec, setNewRec] = useState({ name: '', cost: '', inputs: '', outcomes: [] });
+
+            // 1. Auth & Data Listeners
+            useEffect(() => {
+                const unsubscribe = auth.onAuthStateChanged((currentUser) => {
+                    setUser(currentUser);
+                    if (currentUser) {
+                        // Subscribe to collections
+                        const unsubRecipes = db.collection(`users/${currentUser.uid}/recipes`).orderBy("createdAt", "desc")
+                            .onSnapshot(snap => {
+                                const loaded = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                                setRecipes([...loaded, ...DEFAULT_RECIPES.map((r, i) => ({ ...r, id: `def-${i}` }))]);
+                            });
+
+                        const unsubHistory = db.collection(`users/${currentUser.uid}/history`).orderBy("date", "desc")
+                            .onSnapshot(snap => {
+                                const loaded = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                                setHistory(loaded);
+                                // Calc Cash
+                                let currentCash = 20.00;
+                                loaded.forEach(h => {
+                                    if (h.type === 'trade-up') currentCash = currentCash - h.cost + h.revenue;
+                                    else if (h.type === 'buy-case') currentCash = currentCash - h.cost;
+                                });
+                                setCash(currentCash);
+                            });
+
+                        const unsubHoldings = db.collection(`users/${currentUser.uid}/holdings`)
+                            .onSnapshot(snap => {
+                                setHoldings(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+                            });
+                        
+                        setLoading(false);
+                        return () => { unsubRecipes(); unsubHistory(); unsubHoldings(); };
+                    } else {
+                        auth.signInAnonymously().catch(console.error);
+                    }
+                });
+                return () => unsubscribe();
+            }, []);
+
+            // Calculations
+            const holdingsValue = holdings.reduce((acc, h) => acc + (h.quantity * h.currentPrice), 0);
+            const totalEquity = cash + holdingsValue;
+            const progress = Math.min((totalEquity / 50) * 100, 100);
+
+            // Handlers
+            const handleAddTrade = async (recipe, outcome) => {
+                if (!user) return;
+                const cost = parseFloat(recipe.cost);
+                const profit = parseFloat(outcome.profit);
+                if (cost > cash) return alert("Không đủ tiền mặt!");
+
+                await db.collection(`users/${user.uid}/history`).add({
+                    type: 'trade-up', recipeName: recipe.name, outcomeName: outcome.name,
+                    cost, profit, revenue: cost + profit,
+                    date: firebase.firestore.FieldValue.serverTimestamp(),
+                    dateStr: new Date().toLocaleDateString()
+                });
+            };
+
+            const handleBuyCase = async (caseData, qty) => {
+                if (!user) return;
+                const cost = parseFloat(caseData.targetPrice) * parseInt(qty);
+                if (cost > cash) return alert("Không đủ tiền mặt!");
+
+                await db.collection(`users/${user.uid}/history`).add({
+                    type: 'buy-case', item: caseData.name, qty: parseInt(qty), cost, revenue: 0,
+                    date: firebase.firestore.FieldValue.serverTimestamp(),
+                    dateStr: new Date().toLocaleDateString()
+                });
+
+                const existing = holdings.find(h => h.caseId === caseData.id);
+                if (existing) {
+                    await db.collection(`users/${user.uid}/holdings`).doc(existing.id).update({
+                        quantity: existing.quantity + parseInt(qty),
+                        totalCost: existing.totalCost + cost
+                    });
+                } else {
+                    await db.collection(`users/${user.uid}/holdings`).add({
+                        caseId: caseData.id, name: caseData.name, quantity: parseInt(qty),
+                        totalCost: cost, currentPrice: caseData.targetPrice
+                    });
+                }
+            };
+
+            const handleSaveRecipe = async () => {
+                if (!user || !newRec.name) return;
+                await db.collection(`users/${user.uid}/recipes`).add({
+                    ...newRec, cost: parseFloat(newRec.cost), createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    difficulty: "Custom", rating: 2
+                });
+                setIsAdding(false);
+                setNewRec({ name: '', cost: '', inputs: '', outcomes: [] });
+            };
+
+            if (loading) return <div className="min-h-screen flex items-center justify-center text-emerald-500">Connecting Cloud...</div>;
+
+            return (
+                <div className="max-w-4xl mx-auto px-4 py-6 pb-20 space-y-6">
+                    {/* HEADER */}
+                    <header className="flex items-center justify-between mb-8">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-emerald-500/10 rounded-xl flex items-center justify-center border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+                                <Icons.TrendingUp className="text-emerald-400" />
+                            </div>
+                            <div>
+                                <h1 className="font-bold text-white leading-none text-xl">CS2 Invest<span className="text-emerald-400">Pro</span></h1>
+                                <div className="flex items-center gap-1.5 mt-1">
+                                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                                    <span className="text-[10px] text-emerald-400 uppercase tracking-wider font-medium">Cloud Synced</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="text-right hidden sm:block">
+                             <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Total Equity</p>
+                             <p className={`font-mono font-bold text-xl ${totalEquity >= 20 ? 'text-emerald-400' : 'text-rose-400'}`}>${totalEquity.toFixed(2)}</p>
+                        </div>
+                    </header>
+
+                    {/* PROGRESS CARD */}
+                    <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl border border-slate-700 shadow-2xl p-6">
+                        <div className="absolute top-0 right-0 p-8 opacity-5"><Icons.Target size={140} /></div>
+                        <div className="relative z-10 flex justify-between items-end mb-4">
+                            <div>
+                                <h2 className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-1">Road to $50.00</h2>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-4xl font-bold text-white tracking-tight">${totalEquity.toFixed(2)}</span>
+                                    <span className="text-sm text-slate-500 font-medium">/ $50.00</span>
+                                </div>
+                            </div>
+                            <div className="text-emerald-400 font-mono font-bold text-2xl">{progress.toFixed(1)}%</div>
+                        </div>
+                        <div className="h-4 bg-slate-950/50 rounded-full overflow-hidden border border-slate-700/50">
+                            <div className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-1000 ease-out shadow-[0_0_20px_rgba(16,185,129,0.5)]" style={{ width: `${progress}%` }}></div>
+                        </div>
+                        <div className="flex gap-6 mt-4 pt-4 border-t border-slate-700/50">
+                             <div className="flex items-center gap-2">
+                                <div className="p-1.5 bg-blue-500/10 rounded text-blue-400"><Icons.Wallet size={14}/></div>
+                                <div><p className="text-[10px] text-slate-500 uppercase font-bold">Cash</p><p className="text-sm font-mono text-slate-300">${cash.toFixed(2)}</p></div>
+                             </div>
+                             <div className="flex items-center gap-2">
+                                <div className="p-1.5 bg-purple-500/10 rounded text-purple-400"><Icons.Package size={14}/></div>
+                                <div><p className="text-[10px] text-slate-500 uppercase font-bold">Holdings</p><p className="text-sm font-mono text-slate-300">${holdingsValue.toFixed(2)}</p></div>
+                             </div>
+                        </div>
+                    </div>
+
+                    {/* NAVIGATION */}
+                    <nav className="flex space-x-2 overflow-x-auto pb-2 scrollbar-hide">
+                        {[
+                            { id: 'overview', label: 'Dashboard', icon: Icons.PieChart },
+                            { id: 'tools', label: 'Công cụ', icon: Icons.Calculator },
+                            { id: 'tradeup', label: 'Ép Thẻ', icon: Icons.Plus },
+                            { id: 'history', label: 'Lịch sử', icon: Icons.History },
+                        ].map(tab => (
+                            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-all border ${activeTab === tab.id ? 'bg-slate-800 text-emerald-400 border-emerald-500/50 shadow-lg shadow-emerald-900/10' : 'bg-slate-900 text-slate-500 border-slate-800 hover:bg-slate-800'}`}>
+                                <tab.icon size={16} /> <span className="whitespace-nowrap">{tab.label}</span>
+                            </button>
+                        ))}
+                    </nav>
+
+                    {/* --- TOOLS TAB --- */}
+                    {activeTab === 'tools' && (
+                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+                            <Card className="border-t-4 border-t-blue-500">
+                                <div className="flex justify-between mb-6">
+                                    <h3 className="font-bold text-white flex items-center gap-2"><Icons.Calculator className="text-blue-500"/> Float Calculator</h3>
+                                    <span className="text-xs text-slate-500 bg-slate-900 px-2 py-1 rounded">Target: &lt; 0.10</span>
+                                </div>
+                                <div className="grid grid-cols-5 gap-3 mb-6">
+                                    {floats.map((f, i) => (
+                                        <input key={i} type="number" placeholder={`#${i+1}`} value={f} onChange={(e) => { const newF = [...floats]; newF[i] = e.target.value; setFloats(newF); }} className="bg-slate-950 border border-slate-800 rounded-lg p-2 text-center text-sm focus:border-blue-500 outline-none text-white" />
+                                    ))}
+                                </div>
+                                <div className="bg-slate-950 rounded-xl p-4 flex items-center justify-between border border-slate-800">
+                                    <button onClick={() => { const valid = floats.map(parseFloat).filter(n => !isNaN(n)); setAvgFloat(valid.length ? valid.reduce((a,b)=>a+b,0)/valid.length : 0); }} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg text-sm font-bold">Tính Trung Bình</button>
+                                    <div className="text-right">
+                                        <p className="text-[10px] uppercase text-slate-500 font-bold mb-1">Average Float</p>
+                                        {avgFloat !== null && (
+                                            <div>
+                                                <span className={`text-3xl font-mono font-bold ${avgFloat < 0.1 ? 'text-emerald-400' : 'text-rose-400'}`}>{avgFloat.toFixed(5)}</span>
+                                                <div className="mt-1">
+                                                    {avgFloat < 0.1 ? <span className="text-emerald-500 text-xs font-bold flex items-center justify-end gap-1"><Icons.CheckCircle2 size={12}/> SAFE FOR FN</span> : <span className="text-rose-500 text-xs font-bold flex items-center justify-end gap-1"><Icons.AlertCircle size={12}/> RISKY</span>}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </Card>
+                        </div>
+                    )}
+
+                    {/* --- TRADEUP TAB --- */}
+                    {activeTab === 'tradeup' && (
+                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+                             <Card className="border border-dashed border-slate-700 bg-slate-900/30">
+                                 {!isAdding ? (
+                                     <button onClick={() => setIsAdding(true)} className="w-full py-4 flex flex-col items-center justify-center text-slate-500 hover:text-emerald-400 gap-2">
+                                         <div className="p-3 bg-slate-800 rounded-full border border-slate-700"><Icons.Plus size={24}/></div>
+                                         <span className="font-medium text-sm">Thêm Recipe từ TradeUpLab</span>
+                                     </button>
+                                 ) : (
+                                     <div className="space-y-4">
+                                         <h3 className="font-bold text-white">Thêm Recipe Mới</h3>
+                                         <div className="grid grid-cols-2 gap-4">
+                                             <input placeholder="Tên Recipe" className="bg-slate-950 border border-slate-800 p-2 rounded text-sm text-white" value={newRec.name} onChange={e=>setNewRec({...newRec, name: e.target.value})} />
+                                             <input type="number" placeholder="Vốn (Cost)" className="bg-slate-950 border border-slate-800 p-2 rounded text-sm text-white" value={newRec.cost} onChange={e=>setNewRec({...newRec, cost: e.target.value})} />
+                                         </div>
+                                         <textarea placeholder="Inputs (VD: 10x MP9...)" className="w-full bg-slate-950 border border-slate-800 p-2 rounded text-sm h-20 text-white" value={newRec.inputs} onChange={e=>setNewRec({...newRec, inputs: e.target.value})} />
+                                         <div className="space-y-2">
+                                             <p className="text-xs text-slate-400 font-bold">KẾT QUẢ DỰ KIẾN</p>
+                                             {newRec.outcomes.map((o, i) => (
+                                                 <div key={i} className="flex gap-2">
+                                                     <input placeholder="Tên súng" className="flex-1 bg-slate-950 border border-slate-800 p-2 rounded text-sm text-white" value={o.name} onChange={e => { const no = [...newRec.outcomes]; no[i].name = e.target.value; setNewRec({...newRec, outcomes: no}); }}/>
+                                                     <input placeholder="Lãi ($)" type="number" className="w-24 bg-slate-950 border border-slate-800 p-2 rounded text-sm text-white" value={o.profit} onChange={e => { const no = [...newRec.outcomes]; no[i].profit = e.target.value; setNewRec({...newRec, outcomes: no}); }}/>
+                                                 </div>
+                                             ))}
+                                             <button onClick={()=>setNewRec({...newRec, outcomes: [...newRec.outcomes, {name:'', profit:''}]})} className="text-xs text-blue-400 hover:underline">+ Thêm kết quả</button>
+                                         </div>
+                                         <div className="flex gap-2 pt-2">
+                                             <button onClick={handleSaveRecipe} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded text-sm font-bold">Lưu</button>
+                                             <button onClick={()=>setIsAdding(false)} className="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 rounded text-sm">Hủy</button>
+                                         </div>
+                                     </div>
+                                 )}
+                            </Card>
+
+                            <div className="grid md:grid-cols-2 gap-4">
+                                {recipes.map((recipe) => (
+                                    <Card key={recipe.id} className="flex flex-col h-full border-t-4 border-t-emerald-500 hover:border-t-emerald-400 transition-colors group">
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div>
+                                                <h3 className="font-bold text-lg text-white group-hover:text-emerald-400">{recipe.name}</h3>
+                                                <div className="flex gap-2 mt-2">
+                                                    <Badge color="blue">Vốn: ${parseFloat(recipe.cost).toFixed(2)}</Badge>
+                                                    {!recipe.isDefault && <Badge color="purple">Custom</Badge>}
+                                                </div>
+                                            </div>
+                                            {!recipe.isDefault && <button onClick={async () => { if(confirm("Xóa recipe này?")) await db.collection(`users/${user.uid}/recipes`).doc(recipe.id).delete(); }} className="text-slate-600 hover:text-rose-500"><Icons.Trash2 size={16}/></button>}
+                                        </div>
+                                        <div className="bg-slate-950/50 p-3 rounded-lg mb-4 text-xs font-mono text-slate-400 border border-slate-800">
+                                            {Array.isArray(recipe.inputs) ? recipe.inputs.map((i,idx)=><div key={idx}>• {i}</div>) : recipe.inputs}
+                                        </div>
+                                        <div className="mt-auto space-y-2">
+                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Ghi nhận kết quả</p>
+                                            {recipe.outcomes && recipe.outcomes.map((outcome, idx) => (
+                                                <button key={idx} onClick={() => { if(confirm(`Xác nhận ra kết quả: ${outcome.name}?`)) handleAddTrade(recipe, outcome); }} className="w-full flex justify-between items-center p-2 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-900/10 transition-all text-sm group/btn">
+                                                    <span className="text-slate-300 group-hover/btn:text-white">{outcome.name}</span>
+                                                    <span className={`font-mono font-bold ${outcome.profit > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{outcome.profit > 0 ? '+' : ''}${parseFloat(outcome.profit).toFixed(2)}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </Card>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- OVERVIEW TAB --- */}
+                    {activeTab === 'overview' && (
+                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+                            <div className="grid md:grid-cols-2 gap-4">
+                                {TARGET_CASES.map(c => (
+                                    <Card key={c.id} className="relative overflow-hidden group">
+                                        <div className="absolute -right-4 -top-4 text-purple-900/20 group-hover:text-purple-900/30"><Icons.Package size={100} /></div>
+                                        <div className="relative z-10">
+                                            <div className="flex justify-between items-start mb-2">
+                                                <h3 className="font-bold text-white text-lg">{c.name}</h3>
+                                                <div className="text-right"><p className="text-xs text-slate-500 font-bold uppercase">Target</p><p className="font-mono text-emerald-400 font-bold">{c.potential}</p></div>
+                                            </div>
+                                            <div className="flex items-center gap-2 mb-4">
+                                                <Badge color={c.priority === 'High' ? 'red' : 'yellow'}>{c.priority}</Badge>
+                                                <span className="text-xs text-slate-400">Giá mua: ${c.targetPrice.toFixed(2)}</span>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <input id={`qty-${c.id}`} type="number" placeholder="SL" className="w-20 bg-slate-950 border border-slate-800 rounded p-2 text-center text-sm text-white" />
+                                                <button onClick={() => { const qty = document.getElementById(`qty-${c.id}`).value; if(qty > 0) handleBuyCase(c, qty); }} className="flex-1 bg-purple-600 hover:bg-purple-500 text-white rounded text-sm font-bold flex items-center justify-center gap-2">
+                                                    <Icons.Plus size={16}/> Mua
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </Card>
+                                ))}
+                            </div>
+                            <Card>
+                                <h3 className="font-bold text-white mb-4 flex items-center gap-2"><Icons.Cloud size={16} className="text-blue-400"/> Cloud Portfolio</h3>
+                                <div className="space-y-3">
+                                    {holdings.length === 0 ? <p className="text-sm text-slate-500 italic text-center py-4">Chưa có hòm nào.</p> : holdings.map(h => (
+                                        <div key={h.id} className="flex justify-between items-center bg-slate-950/50 p-3 rounded-lg border border-slate-800">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-8 h-8 rounded bg-purple-500/10 flex items-center justify-center text-purple-400"><Icons.Package size={16}/></div>
+                                                <div><p className="font-bold text-sm text-white">{h.name}</p><p className="text-xs text-slate-500">SL: {h.quantity} • Vốn: ${(h.totalCost / h.quantity).toFixed(2)}</p></div>
+                                            </div>
+                                            <div className="text-right"><p className="text-xs text-slate-500">Giá trị</p><p className="font-mono font-bold text-emerald-400">${(h.quantity * h.currentPrice).toFixed(2)}</p></div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </Card>
+                        </div>
+                    )}
+
+                    {/* --- HISTORY TAB --- */}
+                    {activeTab === 'history' && (
+                        <div className="animate-in fade-in slide-in-from-bottom-2">
+                            <Card>
+                                <h3 className="font-bold text-white mb-4 flex items-center gap-2"><Icons.History size={16} className="text-slate-400"/> Lịch sử Giao dịch</h3>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="text-xs text-slate-500 uppercase bg-slate-950/50 border-b border-slate-800"><tr><th className="px-4 py-3">Ngày</th><th className="px-4 py-3">Hành động</th><th className="px-4 py-3 text-right">Chi tiết</th></tr></thead>
+                                        <tbody className="divide-y divide-slate-800">
+                                            {history.map(h => (
+                                                <tr key={h.id} className="hover:bg-slate-800/50">
+                                                    <td className="px-4 py-3 text-slate-500 text-xs">{h.dateStr}</td>
+                                                    <td className="px-4 py-3">{h.type === 'trade-up' ? <div><span className="text-emerald-400 font-bold">Ép thẻ</span><div className="text-xs text-slate-400">{h.recipeName} {"->"} {h.outcomeName}</div></div> : <div><span className="text-purple-400 font-bold">Mua hòm</span><div className="text-xs text-slate-400">{h.qty}x {h.item}</div></div>}</td>
+                                                    <td className="px-4 py-3 text-right font-mono">{h.type === 'trade-up' ? <span className={h.profit > 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>{h.profit > 0 ? '+' : ''}${h.profit.toFixed(2)}</span> : <span className="text-slate-400">-${h.cost.toFixed(2)}</span>}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                    {history.length === 0 && <p className="text-center py-8 text-slate-500 italic">Chưa có dữ liệu.</p>}
+                                </div>
+                            </Card>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
